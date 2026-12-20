@@ -1,4 +1,13 @@
-"""Django settings for news_project capstone application."""
+"""Django settings for the news_project capstone application.
+
+Configuration is environment-driven:
+
+- ``SECRET_KEY`` is read from the environment (or a ``.env`` file).
+- ``DEBUG`` defaults to ``False``; set ``DEBUG=True`` for local dev.
+- ``USE_SQLITE=1`` switches the database to SQLite for local testing.
+- MariaDB/MySQL credentials are read from ``DB_*`` environment variables.
+- WhiteNoise serves collected static files when ``DEBUG=False``.
+"""
 
 import os
 from pathlib import Path
