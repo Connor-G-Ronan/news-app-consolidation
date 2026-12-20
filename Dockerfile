@@ -1,10 +1,9 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     USE_SQLITE=1 \
-    DEBUG=False \
-    SECRET_KEY=docker-insecure-key
+    DEBUG=False
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     default-libmysqlclient-dev build-essential pkg-config \
