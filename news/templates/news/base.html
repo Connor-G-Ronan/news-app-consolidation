@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>News Application</title>
+</head>
+<body>
+    <nav>
+        <a href="{% url 'news:home' %}">Home</a>
+        {% if user.is_authenticated %}
+            {% if user.is_journalist %}
+                <a href="{% url 'news:create_article' %}">Create Article</a>
+            {% endif %}
+            {% if user.is_journalist or user.is_editor %}
+                <a href="{% url 'news:create_newsletter' %}">Create Newsletter</a>
+            {% endif %}
+            {% if user.is_reader %}
+                <a href="{% url 'news:subscribe' %}">Subscriptions</a>
+            {% endif %}
+            <form method="post" action="{% url 'news:logout' %}" style="display:inline">
+                {% csrf_token %}
+                <button type="submit">Logout</button>
+            </form>
+        {% else %}
+            <a href="{% url 'news:login' %}">Login</a>
+            <a href="{% url 'news:register' %}">Register</a>
+        {% endif %}
+    </nav>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <hr>
+    {% block content %}{% endblock %}
+</body>
+</html>

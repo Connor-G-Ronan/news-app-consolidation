@@ -1,0 +1,51 @@
+{% extends 'news/base.html' %}
+{% block content %}
+<h1>Approved Articles</h1>
+<ul>
+    {% for article in approved_articles %}
+        <li>
+            <strong>
+                <a href="{% url 'news:article_detail' article.pk %}">{{ article.title }}</a>
+            </strong>
+            — {{ article.author.username|default:"Unknown" }}
+            {% if article.publisher %}({{ article.publisher.name }}){% endif %}
+            <p>{{ article.content|truncatewords:30 }}</p>
+        </li>
+    {% empty %}
+        <li>No approved articles yet.</li>
+    {% endfor %}
+</ul>
+
+{% if user.is_authenticated and user.is_editor %}
+<h2>Pending Articles (Your Publisher)</h2>
+<ul>
+    {% for article in pending_articles %}
+        <li>
+            <strong>
+                <a href="{% url 'news:article_detail' article.pk %}">{{ article.title }}</a>
+            </strong>
+            by {{ article.author.username|default:"Unknown" }}
+            <form method="post" action="{% url 'news:approve_article' article.pk %}" style="display:inline">
+                {% csrf_token %}
+                <button type="submit">Approve</button>
+            </form>
+        </li>
+    {% empty %}
+        <li>No pending articles for your publisher.</li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+<h1>Newsletters</h1>
+<ul>
+    {% for newsletter in newsletters %}
+        <li>
+            <strong>{{ newsletter.title }}</strong>
+            — {{ newsletter.author.username }}
+            <p>{{ newsletter.description }}</p>
+        </li>
+    {% empty %}
+        <li>No newsletters yet.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

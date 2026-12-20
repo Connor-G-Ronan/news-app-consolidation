@@ -1,0 +1,15 @@
+{% extends 'news/base.html' %}
+{% block content %}
+<h1>{{ article.title }}</h1>
+<p>
+    By {{ article.author.username|default:"Unknown" }}
+    {% if article.publisher %} ({{ article.publisher.name }}){% endif %}
+</p>
+<p>{{ article.content }}</p>
+{% if user.is_authenticated and user.is_editor and not article.approved %}
+<form method="post" action="{% url 'news:approve_article' article.pk %}">
+    {% csrf_token %}
+    <button type="submit">Approve</button>
+</form>
+{% endif %}
+{% endblock %}
