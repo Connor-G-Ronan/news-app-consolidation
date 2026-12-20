@@ -7,6 +7,7 @@ notifications, and a DRF REST API with token authentication.
 
 ## Prerequisites
 - Python 3.10+
+- Docker Desktop (for container run)
 - MariaDB or MySQL (or use `USE_SQLITE=1` for local testing)
 
 ## Environment Variables
@@ -24,6 +25,7 @@ Create a `.env` file in the project root:
 
 - Set `USE_SQLITE=1` for local development with SQLite.
 - Leave `USE_SQLITE=0` or unset to use MySQL/MariaDB.
+- **Do not commit `.env`** — it is excluded by `.gitignore`.
 
 ## Database Setup (MySQL/MariaDB)
 1. Install and start MariaDB/MySQL.
@@ -36,7 +38,7 @@ Create a `.env` file in the project root:
 
 3. Update `.env` with the same credentials.
 
-## Installation and Run Steps
+## Run with virtual environment
 1. Create and activate virtual environment:
 
     python -m venv venv
@@ -84,6 +86,21 @@ Create a `.env` file in the project root:
 
     python manage.py runserver
 
+## Run with Docker
+1. Build the image:
+
+    docker build -t news-app-consolidation .
+
+2. Run the container:
+
+    docker run -p 8000:8000 news-app-consolidation
+
+The container uses SQLite automatically (`USE_SQLITE=1` is set in the Dockerfile),
+so no external database is required. Visit:
+
+- `http://127.0.0.1:8000/` for the web UI
+- `http://127.0.0.1:8000/admin/` for Django admin (CSS/JS served by WhiteNoise)
+
 ## API Endpoints
 | Method | Endpoint | Description |
 |---|---|---|
@@ -107,5 +124,5 @@ Create a `.env` file in the project root:
 
 ## Testing and Linting
     python manage.py test
-    black . --exclude venv,migrations
+    black . --exclude "(venv|migrations|__pycache__)"
     flake8 .
