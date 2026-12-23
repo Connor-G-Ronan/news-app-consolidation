@@ -1,13 +1,4 @@
-"""Django settings for the news_project capstone application.
-
-Configuration is environment-driven:
-
-- ``SECRET_KEY`` is read from the environment (or a ``.env`` file).
-- ``DEBUG`` defaults to ``False``; set ``DEBUG=True`` for local dev.
-- ``USE_SQLITE=1`` switches the database to SQLite for local testing.
-- MariaDB/MySQL credentials are read from ``DB_*`` environment variables.
-- WhiteNoise serves collected static files when ``DEBUG=False``.
-"""
+﻿"""Django settings for news_project capstone application."""
 
 import os
 from pathlib import Path
@@ -105,22 +96,13 @@ else:
         }
     }
 
+_PWD = "django.contrib.auth.password_validation"
+
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": (
-            "django.contrib.auth.password_validation"
-            ".UserAttributeSimilarityValidator"
-        ),
-    },
-    {
-        "NAME": ("django.contrib.auth.password_validation" ".MinimumLengthValidator"),
-    },
-    {
-        "NAME": ("django.contrib.auth.password_validation" ".CommonPasswordValidator"),
-    },
-    {
-        "NAME": ("django.contrib.auth.password_validation" ".NumericPasswordValidator"),
-    },
+    {"NAME": f"{_PWD}.UserAttributeSimilarityValidator"},
+    {"NAME": f"{_PWD}.MinimumLengthValidator"},
+    {"NAME": f"{_PWD}.CommonPasswordValidator"},
+    {"NAME": f"{_PWD}.NumericPasswordValidator"},
 ]
 
 LANGUAGE_CODE = "en-us"
@@ -128,7 +110,8 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 STORAGES = {
@@ -136,7 +119,7 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": ("whitenoise.storage.CompressedManifestStaticFilesStorage"),
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
 

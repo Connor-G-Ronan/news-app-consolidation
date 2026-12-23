@@ -8,18 +8,33 @@ app_name = "news"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("register/", views.register_view, name="register"),
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
     path(
         "articles/<int:pk>/",
         views.article_detail,
         name="article_detail",
     ),
-    path("register/", views.register_view, name="register"),
-    path("login/", views.login_view, name="login"),
-    path("logout/", views.logout_view, name="logout"),
     path(
         "articles/create/",
         views.create_article,
         name="create_article",
+    ),
+    path(
+        "articles/<int:pk>/edit/",
+        views.edit_article,
+        name="edit_article",
+    ),
+    path(
+        "articles/<int:pk>/delete/",
+        views.delete_article,
+        name="delete_article",
+    ),
+    path(
+        "articles/<int:pk>/approve/",
+        views.approve_article,
+        name="approve_article",
     ),
     path(
         "newsletters/create/",
@@ -27,9 +42,19 @@ urlpatterns = [
         name="create_newsletter",
     ),
     path(
-        "articles/<int:pk>/approve/",
-        views.approve_article,
-        name="approve_article",
+        "newsletters/<int:pk>/",
+        views.newsletter_detail,
+        name="newsletter_detail",
+    ),
+    path(
+        "newsletters/<int:pk>/edit/",
+        views.edit_newsletter,
+        name="edit_newsletter",
+    ),
+    path(
+        "newsletters/<int:pk>/delete/",
+        views.delete_newsletter,
+        name="delete_newsletter",
     ),
     path("subscribe/", views.subscribe_view, name="subscribe"),
     path(

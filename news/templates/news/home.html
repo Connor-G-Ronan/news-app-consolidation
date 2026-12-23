@@ -1,51 +1,210 @@
 {% extends 'news/base.html' %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Approved Articles</h1>
-<ul>
-    {% for article in approved_articles %}
-        <li>
-            <strong>
-                <a href="{% url 'news:article_detail' article.pk %}">{{ article.title }}</a>
-            </strong>
-            — {{ article.author.username|default:"Unknown" }}
-            {% if article.publisher %}({{ article.publisher.name }}){% endif %}
-            <p>{{ article.content|truncatewords:30 }}</p>
-        </li>
-    {% empty %}
-        <li>No approved articles yet.</li>
-    {% endfor %}
-</ul>
 
-{% if user.is_authenticated and user.is_editor %}
-<h2>Pending Articles (Your Publisher)</h2>
-<ul>
-    {% for article in pending_articles %}
-        <li>
-            <strong>
-                <a href="{% url 'news:article_detail' article.pk %}">{{ article.title }}</a>
-            </strong>
-            by {{ article.author.username|default:"Unknown" }}
-            <form method="post" action="{% url 'news:approve_article' article.pk %}" style="display:inline">
-                {% csrf_token %}
-                <button type="submit">Approve</button>
-            </form>
-        </li>
-    {% empty %}
-        <li>No pending articles for your publisher.</li>
-    {% endfor %}
-</ul>
+{% if user.is_authenticated %}
+    <div class="hero">
+        <h1>Welcome, {{ user.username }}</h1>
+        <p class="muted">Role: {{ user.role }}</p>
+    </div>
+{% else %}
+    <div class="hero">
+        <h1>Welcome to the News Application</h1>
+        <p class="muted">Articles from publishers and independent journalists</p>
+        <p>
+            <a class="btn" href="{% url 'news:login' %}">Login</a>
+            <a class="btn btn-secondary" href="{% url 'news:register' %}">
+                Register
+            </a>
+        </p>
+    </div>
 {% endif %}
 
-<h1>Newsletters</h1>
-<ul>
-    {% for newsletter in newsletters %}
-        <li>
-            <strong>{{ newsletter.title }}</strong>
-            — {{ newsletter.author.username }}
-            <p>{{ newsletter.description }}</p>
-        </li>
-    {% empty %}
-        <li>No newsletters yet.</li>
-    {% endfor %}
-</ul>
+{% if user.is_journalist %}
+    <section class="section">
+        <div class="section-header">
+            <h2>My Articles</h2>
+            <a class="btn" href="{% url 'news:create_article' %}">
+                + New Article
+            </a>
+        </div>
+        <div class="grid">
+            {% for article in my_articles %}
+                <article class="card">
+                    <h3>{{ article.title }}</h3>
+                    <p class="muted">
+                        {{ article.approved|yesno:"Approved,Pending" }}
+                        {% if article.publisher %}
+                            - {{ article.publisher.name }}
+                        {% endif %}
+                    </p>
+                    <div class="actions">
+                        <a class="btn btn-secondary"
+                           href="{% url 'news:article_detail' article.pk %}">
+                            View
+                        </a>
+                        <a class="btn"
+                           href="{% url 'news:edit_article' article.pk %}">
+                            Edit
+                        </a>
+                        <form method="post"
+                              action="{% url 'news:delete_article' article.pk %}"
+                              class="inline-form"
+                              onsubmit="return confirm('Delete this article?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="muted">You have not written any articles yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-header">
+            <h2>My Newsletters</h2>
+            <a class="btn" href="{% url 'news:create_newsletter' %}">
+                + New Newsletter
+            </a>
+        </div>
+        <div class="grid">
+            {% for nl in my_newsletters %}
+                <article class="card">
+                    <h3>{{ nl.title }}</h3>
+                    <p class="muted">{{ nl.description|truncatewords:12 }}</p>
+                    <div class="actions">
+                        <a class="btn btn-secondary"
+                           href="{% url 'news:newsletter_detail' nl.pk %}">
+                            View
+                        </a>
+                        <a class="btn"
+                           href="{% url 'news:edit_newsletter' nl.pk %}">
+                            Edit
+                        </a>
+                        <form method="post"
+                              action="{% url 'news:delete_newsletter' nl.pk %}"
+                              class="inline-form"
+                              onsubmit="return confirm('Delete this newsletter?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="muted">You have not created any newsletters yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{% if user.is_editor or user.is_superuser %}
+    <section class="section">
+        <div class="section-header">
+            <h2>Pending Articles</h2>
+            <p class="muted">Approve articles from your publisher or independent journalists.</p>
+        </div>
+        <div class="grid">
+            {% for article in pending_articles %}
+                <article class="card">
+                    <h3>{{ article.title }}</h3>
+                    <p class="muted">
+                        {{ article.author.username|default:"Unknown" }}
+                        {% if article.publisher %}
+                            - {{ article.publisher.name }}
+                        {% else %}
+                            - Independent
+                        {% endif %}
+                    </p>
+                    <div class="actions">
+                        <a class="btn btn-secondary"
+                           href="{% url 'news:article_detail' article.pk %}">
+                            Review
+                        </a>
+                        <form method="post"
+                              action="{% url 'news:approve_article' article.pk %}"
+                              class="inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn">
+                                Approve
+                            </button>
+                        </form>
+                        <form method="post"
+                              action="{% url 'news:delete_article' article.pk %}"
+                              class="inline-form"
+                              onsubmit="return confirm('Delete this article?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="muted">No pending articles to approve.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+<section class="section">
+    <h2>Approved Articles</h2>
+    <div class="grid">
+        {% for article in approved_articles %}
+            <article class="card">
+                <h3>
+                    <a href="{% url 'news:article_detail' article.pk %}">
+                        {{ article.title }}
+                    </a>
+                </h3>
+                <p class="muted">
+                    {{ article.author.username|default:"Unknown" }}
+                    {% if article.publisher %}
+                        - {{ article.publisher.name }}
+                    {% endif %}
+                </p>
+                <p>{{ article.content|truncatewords:25 }}</p>
+                <div class="actions">
+                    <a class="btn btn-secondary"
+                       href="{% url 'news:article_detail' article.pk %}">
+                        Read More
+                    </a>
+                </div>
+            </article>
+        {% empty %}
+            <p class="muted">No approved articles yet.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <h2>Newsletters</h2>
+    <div class="grid">
+        {% for nl in newsletters %}
+            <article class="card">
+                <h3>
+                    <a href="{% url 'news:newsletter_detail' nl.pk %}">
+                        {{ nl.title }}
+                    </a>
+                </h3>
+                <p class="muted">by {{ nl.author.username }}</p>
+                <p>{{ nl.description }}</p>
+                <div class="actions">
+                    <a class="btn btn-secondary"
+                       href="{% url 'news:newsletter_detail' nl.pk %}">
+                        View Newsletter
+                    </a>
+                </div>
+            </article>
+        {% empty %}
+            <p class="muted">No newsletters yet.</p>
+        {% endfor %}
+    </div>
+</section>
+
 {% endblock %}

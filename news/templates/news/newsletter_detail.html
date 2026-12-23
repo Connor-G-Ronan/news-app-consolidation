@@ -1,0 +1,46 @@
+{% extends 'news/base.html' %}
+{% block title %}{{ newsletter.title }}{% endblock %}
+{% block content %}
+<article class="detail">
+    <h1>{{ newsletter.title }}</h1>
+    <p class="muted">By {{ newsletter.author.username }}</p>
+    <p>{{ newsletter.description }}</p>
+
+    <h2>Articles in this newsletter</h2>
+    <div class="grid">
+        {% for article in newsletter.articles.all %}
+            <article class="card">
+                <h3>
+                    <a href="{% url 'news:article_detail' article.pk %}">
+                        {{ article.title }}
+                    </a>
+                </h3>
+                <p class="muted">
+                    {{ article.author.username|default:"Unknown" }}
+                </p>
+            </article>
+        {% empty %}
+            <p class="muted">No articles in this newsletter yet.</p>
+        {% endfor %}
+    </div>
+
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'news:home' %}">
+            Back to Dashboard
+        </a>
+        {% if user.is_authenticated and can_edit %}
+            <a class="btn"
+               href="{% url 'news:edit_newsletter' newsletter.pk %}">
+                Edit
+            </a>
+            <form method="post"
+                  action="{% url 'news:delete_newsletter' newsletter.pk %}"
+                  class="inline-form"
+                  onsubmit="return confirm('Delete this newsletter?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        {% endif %}
+    </div>
+</article>
+{% endblock %}

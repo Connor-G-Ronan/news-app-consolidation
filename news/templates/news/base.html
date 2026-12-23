@@ -1,39 +1,54 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>News Application</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}News Application{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-    <nav>
-        <a href="{% url 'news:home' %}">Home</a>
+<nav class="nav">
+    <a class="brand" href="{% url 'news:home' %}">News</a>
+    <div class="nav-links">
+        <a href="{% url 'news:home' %}">Dashboard</a>
         {% if user.is_authenticated %}
             {% if user.is_journalist %}
-                <a href="{% url 'news:create_article' %}">Create Article</a>
+                <a class="btn" href="{% url 'news:create_article' %}">
+                    + Article
+                </a>
             {% endif %}
-            {% if user.is_journalist or user.is_editor %}
-                <a href="{% url 'news:create_newsletter' %}">Create Newsletter</a>
+            {% if user.is_journalist or user.is_editor or user.is_superuser %}
+                <a class="btn" href="{% url 'news:create_newsletter' %}">
+                    + Newsletter
+                </a>
             {% endif %}
             {% if user.is_reader %}
                 <a href="{% url 'news:subscribe' %}">Subscriptions</a>
             {% endif %}
-            <form method="post" action="{% url 'news:logout' %}" style="display:inline">
+            <form method="post" action="{% url 'news:logout' %}"
+                  class="inline-form">
                 {% csrf_token %}
-                <button type="submit">Logout</button>
+                <button type="submit" class="btn btn-secondary">
+                    Logout
+                </button>
             </form>
         {% else %}
             <a href="{% url 'news:login' %}">Login</a>
-            <a href="{% url 'news:register' %}">Register</a>
+            <a class="btn" href="{% url 'news:register' %}">Register</a>
         {% endif %}
-    </nav>
+    </div>
+</nav>
+
+<main class="container">
     {% if messages %}
-        <ul>
+        <ul class="messages">
             {% for message in messages %}
-                <li>{{ message }}</li>
+                <li class="message">{{ message }}</li>
             {% endfor %}
         </ul>
     {% endif %}
-    <hr>
     {% block content %}{% endblock %}
+</main>
 </body>
 </html>

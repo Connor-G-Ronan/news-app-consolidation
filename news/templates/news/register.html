@@ -1,9 +1,13 @@
 {% extends 'news/base.html' %}
+{% block title %}Register{% endblock %}
 {% block content %}
 <h1>Register</h1>
-<form method="post">
+<form method="post" class="card-form">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit">Register</button>
+    <div class="actions">
+        <button type="submit" class="btn">Register</button>
+        <a class="btn btn-secondary" href="{% url 'news:login' %}">Login</a>
+    </div>
 </form>
 {% endblock %}

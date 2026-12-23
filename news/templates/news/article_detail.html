@@ -1,15 +1,41 @@
 {% extends 'news/base.html' %}
+{% block title %}{{ article.title }}{% endblock %}
 {% block content %}
-<h1>{{ article.title }}</h1>
-<p>
-    By {{ article.author.username|default:"Unknown" }}
-    {% if article.publisher %} ({{ article.publisher.name }}){% endif %}
-</p>
-<p>{{ article.content }}</p>
-{% if user.is_authenticated and user.is_editor and not article.approved %}
-<form method="post" action="{% url 'news:approve_article' article.pk %}">
-    {% csrf_token %}
-    <button type="submit">Approve</button>
-</form>
-{% endif %}
+<article class="detail">
+    <h1>{{ article.title }}</h1>
+    <p class="muted">
+        By {{ article.author.username|default:"Unknown" }}
+        {% if article.publisher %}({{ article.publisher.name }}){% endif %}
+        - {{ article.approved|yesno:"Approved,Pending" }}
+    </p>
+    <p>{{ article.content }}</p>
+
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'news:home' %}">
+            Back to Dashboard
+        </a>
+        {% if user.is_authenticated and can_edit %}
+            <a class="btn" href="{% url 'news:edit_article' article.pk %}">
+                Edit
+            </a>
+            <form method="post"
+                  action="{% url 'news:delete_article' article.pk %}"
+                  class="inline-form"
+                  onsubmit="return confirm('Delete this article?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        {% endif %}
+        {% if user.is_authenticated and not article.approved %}
+            {% if user.is_editor or user.is_superuser %}
+                <form method="post"
+                      action="{% url 'news:approve_article' article.pk %}"
+                      class="inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn">Approve</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+</article>
 {% endblock %}

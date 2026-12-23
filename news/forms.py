@@ -10,13 +10,14 @@ from .models import (
     CustomUser,
     Newsletter,
     Publisher,
+    ROLE_EDITOR,
     ROLE_JOURNALIST,
     ROLE_READER,
 )
 
 
 class RegisterForm(forms.Form):
-    """Registration form that blocks Editor self-assignment."""
+    """Registration form for Reader, Editor, or Journalist."""
 
     username = forms.CharField(max_length=150)
     email = forms.EmailField()
@@ -24,6 +25,7 @@ class RegisterForm(forms.Form):
     role = forms.ChoiceField(
         choices=[
             (ROLE_READER, "Reader"),
+            (ROLE_EDITOR, "Editor"),
             (ROLE_JOURNALIST, "Journalist"),
         ]
     )
@@ -34,6 +36,13 @@ class RegisterForm(forms.Form):
         if CustomUser.objects.filter(username=username).exists():
             raise ValidationError("Username already exists.")
         return username
+
+    def clean_email(self):
+        """Ensure email is unique."""
+        email = self.cleaned_data["email"].strip().lower()
+        if CustomUser.objects.filter(email__iexact=email).exists():
+            raise ValidationError("A user with this email address already exists.")
+        return email
 
     def clean_password(self):
         """Run Django password validators."""

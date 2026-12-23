@@ -92,8 +92,8 @@ class NewsAppAPITests(TestCase):
         """Force authenticate APIClient as given user."""
         self.client.force_authenticate(user=user)
 
-    def test_registration_blocks_editor_role(self):
-        """Users cannot self-register as Editor."""
+    def test_registration_allows_editor_role(self):
+        """Users can register as Editor."""
         resp = self.client.post(
             reverse("news:api_register"),
             {
@@ -103,8 +103,10 @@ class NewsAppAPITests(TestCase):
                 "role": ROLE_EDITOR,
             },
         )
-        self.assertEqual(resp.status_code, 400)
-        self.assertFalse(CustomUser.objects.filter(username="neweditor").exists())
+        self.assertEqual(resp.status_code, 201)
+        user = CustomUser.objects.get(username="neweditor")
+        self.assertEqual(user.role, ROLE_EDITOR)
+        self.assertTrue(user.groups.filter(name=ROLE_EDITOR).exists())
 
     def test_registration_assigns_role_group(self):
         """Registration creates user in the correct group."""
@@ -441,6 +443,12 @@ class NewsAppWebViewTests(TestCase):
             password="StrongPass123!",
             role=ROLE_JOURNALIST,
         )
+        self.other_journalist = CustomUser.objects.create_user(
+            username="webjourno2",
+            email="webjourno2@example.com",
+            password="StrongPass123!",
+            role=ROLE_JOURNALIST,
+        )
         self.reader = CustomUser.objects.create_user(
             username="webreader",
             email="webreader@example.com",
@@ -469,19 +477,21 @@ class NewsAppWebViewTests(TestCase):
         resp = self.client.get(reverse("news:logout"))
         self.assertEqual(resp.status_code, 405)
 
-    def test_web_register_blocks_editor(self):
-        """Web registration form cannot self-assign Editor."""
+    def test_web_editor_can_register(self):
+        """Web registration allows Editor role."""
         resp = self.client.post(
             reverse("news:register"),
             {
-                "username": "hackeditor",
-                "email": "hack@example.com",
+                "username": "newwebeditor",
+                "email": "newwebeditor@example.com",
                 "password": "StrongPass123!",
                 "role": ROLE_EDITOR,
             },
         )
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(CustomUser.objects.filter(username="hackeditor").exists())
+        self.assertEqual(resp.status_code, 302)
+        user = CustomUser.objects.get(username="newwebeditor")
+        self.assertEqual(user.role, ROLE_EDITOR)
+        self.assertTrue(user.groups.filter(name=ROLE_EDITOR).exists())
 
     def test_web_create_article_requires_journalist(self):
         """Reader is redirected from create article page."""
@@ -534,6 +544,104 @@ class NewsAppWebViewTests(TestCase):
         self.client.force_login(self.journalist)
         resp = self.client.get(reverse("news:subscribe"))
         self.assertEqual(resp.status_code, 302)
+
+    def test_web_journalist_can_edit_own_article(self):
+        """Journalist can edit their own article."""
+        self.client.force_login(self.journalist)
+        resp = self.client.post(
+            reverse("news:edit_article", args=[self.article.pk]),
+            {
+                "title": "Edited Title",
+                "content": "Edited content",
+                "publisher": self.publisher.pk,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.article.refresh_from_db()
+        self.assertEqual(self.article.title, "Edited Title")
+
+    def test_web_journalist_cannot_edit_other_article(self):
+        """Journalist cannot edit another journalist's article."""
+        self.client.force_login(self.other_journalist)
+        resp = self.client.post(
+            reverse("news:edit_article", args=[self.article.pk]),
+            {"title": "Hack", "content": "Hack", "publisher": ""},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.article.refresh_from_db()
+        self.assertEqual(self.article.title, "Pending Web")
+
+    def test_web_journalist_can_delete_own_article(self):
+        """Journalist can delete their own article."""
+        self.client.force_login(self.journalist)
+        resp = self.client.post(reverse("news:delete_article", args=[self.article.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Article.objects.filter(pk=self.article.pk).exists())
+
+    def test_web_editor_can_edit_any_article(self):
+        """Editor can edit any article."""
+        self.client.force_login(self.editor)
+        resp = self.client.post(
+            reverse("news:edit_article", args=[self.article.pk]),
+            {
+                "title": "Editor Edited",
+                "content": "Editor content",
+                "publisher": self.publisher.pk,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.article.refresh_from_db()
+        self.assertEqual(self.article.title, "Editor Edited")
+
+    def test_web_editor_can_delete_any_article(self):
+        """Editor can delete any article."""
+        self.client.force_login(self.editor)
+        resp = self.client.post(reverse("news:delete_article", args=[self.article.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Article.objects.filter(pk=self.article.pk).exists())
+
+    def test_web_journalist_can_edit_and_delete_own_newsletter(self):
+        """Journalist can edit and delete their own newsletter."""
+        nl = Newsletter.objects.create(
+            title="My NL",
+            description="Initial",
+            author=self.journalist,
+        )
+        self.client.force_login(self.journalist)
+        edit_resp = self.client.post(
+            reverse("news:edit_newsletter", args=[nl.pk]),
+            {"title": "Updated NL", "description": "Updated"},
+        )
+        self.assertEqual(edit_resp.status_code, 302)
+        nl.refresh_from_db()
+        self.assertEqual(nl.title, "Updated NL")
+
+        del_resp = self.client.post(reverse("news:delete_newsletter", args=[nl.pk]))
+        self.assertEqual(del_resp.status_code, 302)
+        self.assertFalse(Newsletter.objects.filter(pk=nl.pk).exists())
+
+    def test_web_journalist_cannot_edit_other_newsletter(self):
+        """Journalist cannot edit another journalist's newsletter."""
+        nl = Newsletter.objects.create(
+            title="Someone Else NL",
+            description="Original",
+            author=self.other_journalist,
+        )
+        self.client.force_login(self.journalist)
+        resp = self.client.post(
+            reverse("news:edit_newsletter", args=[nl.pk]),
+            {"title": "Hacked", "description": "No"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        nl.refresh_from_db()
+        self.assertEqual(nl.title, "Someone Else NL")
+
+    def test_web_dashboard_loads_for_all_roles(self):
+        """Dashboard home page renders for Reader, Journalist, Editor."""
+        for user in (self.reader, self.journalist, self.editor):
+            self.client.force_login(user)
+            resp = self.client.get(reverse("news:home"))
+            self.assertEqual(resp.status_code, 200)
 
 
 class ConfigurationTests(TestCase):

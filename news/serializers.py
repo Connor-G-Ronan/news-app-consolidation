@@ -44,7 +44,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    """Registration serializer that blocks Editor self-assignment."""
+    """Registration serializer for Reader, Editor, or Journalist."""
 
     password = serializers.CharField(write_only=True)
 
@@ -56,12 +56,19 @@ class RegisterSerializer(serializers.ModelSerializer):
         extra_kwargs = {"role": {"required": False}}
 
     def validate_role(self, value):
-        """Disallow users from registering as Editor."""
-        if value == ROLE_EDITOR:
-            raise serializers.ValidationError("You cannot register as an Editor.")
-        if value not in (ROLE_READER, ROLE_JOURNALIST, None, ""):
-            raise serializers.ValidationError("Invalid role.")
-        return value or ROLE_READER
+        """Allow Reader, Editor, or Journalist roles."""
+        if value in (ROLE_READER, ROLE_EDITOR, ROLE_JOURNALIST, None, ""):
+            return value or ROLE_READER
+        raise serializers.ValidationError("Invalid role.")
+
+    def validate_email(self, value):
+        """Ensure email is unique case-insensitively."""
+        email = value.strip().lower()
+        if CustomUser.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(
+                "A user with this email address already exists."
+            )
+        return email
 
     def validate_password(self, value):
         """Run Django password validators."""

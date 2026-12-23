@@ -26,29 +26,64 @@ from .forms import (
 from .models import Article, Newsletter
 
 
+def _can_edit_article(user, article):
+    """Return True if user may edit/delete an article."""
+    if user.is_superuser or user.is_editor:
+        return True
+    if user.is_journalist and article.author_id == user.id:
+        return True
+    return False
+
+
+def _can_edit_newsletter(user, newsletter):
+    """Return True if user may edit/delete a newsletter."""
+    if user.is_superuser or user.is_editor:
+        return True
+    if user.is_journalist and newsletter.author_id == user.id:
+        return True
+    return False
+
+
 def home(request: HttpRequest) -> HttpResponse:
-    """Render home page with approved articles and newsletters."""
+    """Role-aware dashboard with approved articles and newsletters."""
     approved_articles = Article.objects.filter(approved=True).select_related(
         "author", "publisher"
     )
+    newsletters = Newsletter.objects.select_related("author").all()
 
     pending_articles = Article.objects.none()
-    if request.user.is_authenticated and request.user.is_editor:
-        pending_articles = Article.objects.filter(
-            Q(approved=False)
-            & (
-                Q(publisher__in=request.user.editor_publishers.all())
-                | Q(publisher__isnull=True)
-            )
-        ).select_related("author", "publisher")
+    my_articles = Article.objects.none()
+    my_newsletters = Newsletter.objects.none()
 
-    newsletters = Newsletter.objects.select_related("author").all()
+    if request.user.is_authenticated:
+        if request.user.is_superuser:
+            pending_articles = Article.objects.filter(approved=False).select_related(
+                "author", "publisher"
+            )
+        elif request.user.is_editor:
+            pending_articles = Article.objects.filter(
+                Q(approved=False)
+                & (
+                    Q(publisher__in=request.user.editor_publishers.all())
+                    | Q(publisher__isnull=True)
+                )
+            ).select_related("author", "publisher")
+        if request.user.is_journalist:
+            my_articles = Article.objects.filter(author=request.user).select_related(
+                "author", "publisher"
+            )
+            my_newsletters = Newsletter.objects.filter(
+                author=request.user
+            ).select_related("author")
+
     return render(
         request,
         "news/home.html",
         {
             "approved_articles": approved_articles,
             "pending_articles": pending_articles,
+            "my_articles": my_articles,
+            "my_newsletters": my_newsletters,
             "newsletters": newsletters,
         },
     )
@@ -63,17 +98,25 @@ def article_detail(request: HttpRequest, pk: int) -> HttpResponse:
     if not article.approved:
         can_view = False
         if request.user.is_authenticated:
-            if request.user.is_editor:
+            if request.user.is_editor or request.user.is_superuser:
                 can_view = True
             elif request.user.is_journalist and article.author_id == request.user.id:
                 can_view = True
         if not can_view:
             raise Http404("Article not found.")
-    return render(request, "news/article_detail.html", {"article": article})
+    return render(
+        request,
+        "news/article_detail.html",
+        {
+            "article": article,
+            "can_edit": request.user.is_authenticated
+            and _can_edit_article(request.user, article),
+        },
+    )
 
 
 def register_view(request: HttpRequest) -> HttpResponse:
-    """Register a new Reader or Journalist."""
+    """Register a new Reader, Editor, or Journalist."""
     if request.method == "POST":
         form = RegisterForm(request.POST)
         if form.is_valid():
@@ -126,33 +169,53 @@ def create_article(request: HttpRequest) -> HttpResponse:
             return redirect("news:home")
     else:
         form = ArticleForm(user=request.user)
-    return render(request, "news/article_form.html", {"form": form})
+    return render(
+        request,
+        "news/article_form.html",
+        {"form": form, "is_edit": False},
+    )
 
 
 @login_required
-def create_newsletter(request: HttpRequest) -> HttpResponse:
-    """Journalists/Editors create newsletters via the web UI."""
-    if not (request.user.is_journalist or request.user.is_editor):
+def edit_article(request: HttpRequest, pk: int) -> HttpResponse:
+    """Edit an article (owner journalist or any editor)."""
+    article = get_object_or_404(Article, pk=pk)
+    if not _can_edit_article(request.user, article):
+        messages.error(request, "You cannot edit this article.")
         return redirect("news:home")
     if request.method == "POST":
-        form = NewsletterForm(request.POST)
+        form = ArticleForm(request.POST, instance=article, user=request.user)
         if form.is_valid():
-            newsletter = form.save(commit=False)
-            newsletter.author = request.user
-            newsletter.save()
-            form.save_m2m()
-            messages.success(request, "Newsletter created.")
-            return redirect("news:home")
+            form.save()
+            messages.success(request, "Article updated.")
+            return redirect("news:article_detail", pk=article.pk)
     else:
-        form = NewsletterForm()
-    return render(request, "news/newsletter_form.html", {"form": form})
+        form = ArticleForm(instance=article, user=request.user)
+    return render(
+        request,
+        "news/article_form.html",
+        {"form": form, "is_edit": True, "article": article},
+    )
+
+
+@login_required
+@require_POST
+def delete_article(request: HttpRequest, pk: int) -> HttpResponse:
+    """Delete an article (owner journalist or any editor)."""
+    article = get_object_or_404(Article, pk=pk)
+    if not _can_edit_article(request.user, article):
+        messages.error(request, "You cannot delete this article.")
+        return redirect("news:home")
+    article.delete()
+    messages.success(request, "Article deleted.")
+    return redirect("news:home")
 
 
 @login_required
 @require_POST
 def approve_article(request: HttpRequest, pk: int) -> HttpResponse:
     """POST-only approval by editors."""
-    if not request.user.is_editor:
+    if not (request.user.is_editor or request.user.is_superuser):
         return redirect("news:home")
     article = get_object_or_404(Article, pk=pk)
     if article.author_id == request.user.id:
@@ -172,6 +235,90 @@ def approve_article(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @login_required
+def create_newsletter(request: HttpRequest) -> HttpResponse:
+    """Journalists/Editors create newsletters via the web UI."""
+    if not (
+        request.user.is_journalist
+        or request.user.is_editor
+        or request.user.is_superuser
+    ):
+        return redirect("news:home")
+    if request.method == "POST":
+        form = NewsletterForm(request.POST)
+        if form.is_valid():
+            newsletter = form.save(commit=False)
+            newsletter.author = request.user
+            newsletter.save()
+            form.save_m2m()
+            messages.success(request, "Newsletter created.")
+            return redirect("news:home")
+    else:
+        form = NewsletterForm()
+    return render(
+        request,
+        "news/newsletter_form.html",
+        {"form": form, "is_edit": False},
+    )
+
+
+@login_required
+def newsletter_detail(request: HttpRequest, pk: int) -> HttpResponse:
+    """Show a newsletter."""
+    newsletter = get_object_or_404(
+        Newsletter.objects.select_related("author").prefetch_related("articles"),
+        pk=pk,
+    )
+    return render(
+        request,
+        "news/newsletter_detail.html",
+        {
+            "newsletter": newsletter,
+            "can_edit": request.user.is_authenticated
+            and _can_edit_newsletter(request.user, newsletter),
+        },
+    )
+
+
+@login_required
+def edit_newsletter(request: HttpRequest, pk: int) -> HttpResponse:
+    """Edit a newsletter (owner journalist or any editor)."""
+    newsletter = get_object_or_404(Newsletter, pk=pk)
+    if not _can_edit_newsletter(request.user, newsletter):
+        messages.error(request, "You cannot edit this newsletter.")
+        return redirect("news:home")
+    if request.method == "POST":
+        form = NewsletterForm(request.POST, instance=newsletter)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Newsletter updated.")
+            return redirect("news:newsletter_detail", pk=newsletter.pk)
+    else:
+        form = NewsletterForm(instance=newsletter)
+    return render(
+        request,
+        "news/newsletter_form.html",
+        {
+            "form": form,
+            "is_edit": True,
+            "newsletter": newsletter,
+        },
+    )
+
+
+@login_required
+@require_POST
+def delete_newsletter(request: HttpRequest, pk: int) -> HttpResponse:
+    """Delete a newsletter (owner journalist or any editor)."""
+    newsletter = get_object_or_404(Newsletter, pk=pk)
+    if not _can_edit_newsletter(request.user, newsletter):
+        messages.error(request, "You cannot delete this newsletter.")
+        return redirect("news:home")
+    newsletter.delete()
+    messages.success(request, "Newsletter deleted.")
+    return redirect("news:home")
+
+
+@login_required
 def subscribe_view(request: HttpRequest) -> HttpResponse:
     """Readers subscribe to publishers/journalists."""
     if not request.user.is_reader:
@@ -187,8 +334,8 @@ def subscribe_view(request: HttpRequest) -> HttpResponse:
     else:
         form = SubscribeForm(
             initial={
-                "publishers": (request.user.subscribed_publishers.all()),
-                "journalists": (request.user.subscribed_journalists.all()),
+                "publishers": request.user.subscribed_publishers.all(),
+                "journalists": request.user.subscribed_journalists.all(),
             }
         )
     return render(request, "news/subscribe.html", {"form": form})

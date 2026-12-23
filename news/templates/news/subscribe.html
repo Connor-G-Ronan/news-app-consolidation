@@ -1,9 +1,15 @@
 {% extends 'news/base.html' %}
+{% block title %}Subscriptions{% endblock %}
 {% block content %}
 <h1>Subscriptions</h1>
-<form method="post">
+<form method="post" class="card-form">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit">Update Subscriptions</button>
+    <div class="actions">
+        <button type="submit" class="btn">Update Subscriptions</button>
+        <a class="btn btn-secondary" href="{% url 'news:home' %}">
+            Back to Dashboard
+        </a>
+    </div>
 </form>
 {% endblock %}

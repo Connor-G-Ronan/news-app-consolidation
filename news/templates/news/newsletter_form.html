@@ -1,9 +1,15 @@
 {% extends 'news/base.html' %}
+{% block title %}{% if is_edit %}Edit Newsletter{% else %}Create Newsletter{% endif %}{% endblock %}
 {% block content %}
-<h1>Create Newsletter</h1>
-<form method="post">
+<h1>{% if is_edit %}Edit Newsletter{% else %}Create Newsletter{% endif %}</h1>
+<form method="post" class="card-form">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit">Save Newsletter</button>
+    <div class="actions">
+        <button type="submit" class="btn">
+            {% if is_edit %}Save Changes{% else %}Save Newsletter{% endif %}
+        </button>
+        <a class="btn btn-secondary" href="{% url 'news:home' %}">Cancel</a>
+    </div>
 </form>
 {% endblock %}
