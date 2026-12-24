@@ -478,13 +478,14 @@ class NewsAppWebViewTests(TestCase):
         self.assertEqual(resp.status_code, 405)
 
     def test_web_editor_can_register(self):
-        """Web registration allows Editor role."""
+        """Web registration allows Editor role and logs in."""
         resp = self.client.post(
             reverse("news:register"),
             {
                 "username": "newwebeditor",
                 "email": "newwebeditor@example.com",
                 "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
                 "role": ROLE_EDITOR,
             },
         )
@@ -492,6 +493,23 @@ class NewsAppWebViewTests(TestCase):
         user = CustomUser.objects.get(username="newwebeditor")
         self.assertEqual(user.role, ROLE_EDITOR)
         self.assertTrue(user.groups.filter(name=ROLE_EDITOR).exists())
+        # User should be logged in automatically
+        self.assertTrue(resp.wsgi_request.user.is_authenticated)
+
+    def test_web_registration_password_mismatch(self):
+        """Registration rejects mismatched passwords."""
+        resp = self.client.post(
+            reverse("news:register"),
+            {
+                "username": "mismatch",
+                "email": "mismatch@example.com",
+                "password": "StrongPass123!",
+                "confirm_password": "WrongPass123!",
+                "role": ROLE_READER,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(CustomUser.objects.filter(username="mismatch").exists())
 
     def test_web_create_article_requires_journalist(self):
         """Reader is redirected from create article page."""
@@ -642,6 +660,37 @@ class NewsAppWebViewTests(TestCase):
             self.client.force_login(user)
             resp = self.client.get(reverse("news:home"))
             self.assertEqual(resp.status_code, 200)
+
+    def test_web_editor_can_create_publisher(self):
+        """Editor can create a publisher via web UI."""
+        self.client.force_login(self.editor)
+        resp = self.client.post(
+            reverse("news:publisher_create"),
+            {"name": "New Publisher", "description": "Desc"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Publisher.objects.filter(name="New Publisher").exists())
+
+    def test_web_editor_can_assign_publisher_employees(self):
+        """Editor can assign editors and journalists to a publisher."""
+        self.client.force_login(self.editor)
+        resp = self.client.post(
+            reverse("news:publisher_manage", args=[self.publisher.pk]),
+            {
+                "editors": [self.editor.pk],
+                "journalists": [self.journalist.pk],
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.publisher.refresh_from_db()
+        self.assertIn(self.editor, self.publisher.editors.all())
+        self.assertIn(self.journalist, self.publisher.journalists.all())
+
+    def test_web_reader_cannot_manage_publishers(self):
+        """Reader is redirected from publisher management."""
+        self.client.force_login(self.reader)
+        resp = self.client.get(reverse("news:publisher_list"))
+        self.assertEqual(resp.status_code, 302)
 
 
 class ConfigurationTests(TestCase):

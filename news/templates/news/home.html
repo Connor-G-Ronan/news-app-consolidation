@@ -150,6 +150,16 @@
             {% endfor %}
         </div>
     </section>
+
+    <section class="section">
+        <div class="section-header">
+            <h2>Publishers</h2>
+            <a class="btn" href="{% url 'news:publisher_list' %}">
+                Manage Publishers
+            </a>
+        </div>
+        <p class="muted">Create publishers and assign editors and journalists.</p>
+    </section>
 {% endif %}
 
 <section class="section">

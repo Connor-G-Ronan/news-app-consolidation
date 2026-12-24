@@ -1,0 +1,15 @@
+{% extends 'news/base.html' %}
+{% block title %}Create Publisher{% endblock %}
+{% block content %}
+<h1>Create Publisher</h1>
+<form method="post" class="card-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="actions">
+        <button type="submit" class="btn">Save Publisher</button>
+        <a class="btn btn-secondary" href="{% url 'news:publisher_list' %}">
+            Cancel
+        </a>
+    </div>
+</form>
+{% endblock %}

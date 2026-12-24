@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------------------
+# Docker Compose for the News Application (MariaDB + Django)
+#
+# Run from the project root:
+#   copy .env.docker.example .env.docker
+#   # edit .env.docker with your own passwords/secret
+#   docker compose --env-file .env.docker up --build
+# ---------------------------------------------------------------------------
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: news_db
+      MARIADB_USER: news_user
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      # Grants the application user privileges needed to create/drop Django test databases.
+      - ./docker/mariadb-init.sql:/docker-entrypoint-initdb.d/01-grants.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DEBUG: ${DEBUG}
+      USE_SQLITE: "0"
+      DB_NAME: news_db
+      DB_USER: news_user
+      DB_PASSWORD: ${MARIADB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: "3306"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS}
+      INTERNAL_API_BASE_URL: ${INTERNAL_API_BASE_URL}
+      EMAIL_BACKEND: ${EMAIL_BACKEND}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mariadb_data:

@@ -1,16 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Virtual environments
 venv/
 .venv/
-__pycache__/
-*.pyc
+env/
+
+# Django
 db.sqlite3
-.env
 staticfiles/
-.venv/
-venv/
-__pycache__/
-*.pyc
-db.sqlite3
+
+# Environment / secrets
 .env
-staticfiles/
+.env.docker
+
+# Generated / submission artefacts
 project_dump.txt
 *.zip
+capstone.txt
+REVIEWER_NOTES.txt
+
+# OS
+.DS_Store
+Thumbs.db

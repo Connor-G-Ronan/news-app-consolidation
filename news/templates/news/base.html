@@ -23,6 +23,9 @@
                     + Newsletter
                 </a>
             {% endif %}
+            {% if user.is_editor or user.is_superuser %}
+                <a href="{% url 'news:publisher_list' %}">Publishers</a>
+            {% endif %}
             {% if user.is_reader %}
                 <a href="{% url 'news:subscribe' %}">Subscriptions</a>
             {% endif %}

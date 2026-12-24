@@ -22,6 +22,7 @@ class RegisterForm(forms.Form):
     username = forms.CharField(max_length=150)
     email = forms.EmailField()
     password = forms.CharField(widget=forms.PasswordInput)
+    confirm_password = forms.CharField(widget=forms.PasswordInput)
     role = forms.ChoiceField(
         choices=[
             (ROLE_READER, "Reader"),
@@ -49,6 +50,15 @@ class RegisterForm(forms.Form):
         password = self.cleaned_data["password"]
         validate_password(password)
         return password
+
+    def clean(self):
+        """Ensure passwords match."""
+        cleaned = super().clean()
+        password = cleaned.get("password")
+        confirm = cleaned.get("confirm_password")
+        if password and confirm and password != confirm:
+            self.add_error("confirm_password", "Passwords do not match.")
+        return cleaned
 
     def save(self):
         """Create user with hashed password and role group."""
@@ -101,6 +111,31 @@ class SubscribeForm(forms.Form):
 
     publishers = forms.ModelMultipleChoiceField(
         queryset=Publisher.objects.all(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    journalists = forms.ModelMultipleChoiceField(
+        queryset=CustomUser.objects.filter(role=ROLE_JOURNALIST),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
+class PublisherForm(forms.ModelForm):
+    """Form to create or edit a publisher."""
+
+    class Meta:
+        """Metadata for PublisherForm."""
+
+        model = Publisher
+        fields = ["name", "description"]
+
+
+class PublisherAssignForm(forms.Form):
+    """Form to assign editors and journalists to a publisher."""
+
+    editors = forms.ModelMultipleChoiceField(
+        queryset=CustomUser.objects.filter(role=ROLE_EDITOR),
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )

@@ -57,6 +57,17 @@ urlpatterns = [
         name="delete_newsletter",
     ),
     path("subscribe/", views.subscribe_view, name="subscribe"),
+    path("publishers/", views.publisher_list, name="publisher_list"),
+    path(
+        "publishers/create/",
+        views.publisher_create,
+        name="publisher_create",
+    ),
+    path(
+        "publishers/<int:pk>/manage/",
+        views.publisher_manage,
+        name="publisher_manage",
+    ),
     path(
         "api/register/",
         api_views.RegisterAPIView.as_view(),

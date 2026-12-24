@@ -20,10 +20,12 @@ from .forms import (
     ArticleForm,
     LoginForm,
     NewsletterForm,
+    PublisherAssignForm,
+    PublisherForm,
     RegisterForm,
     SubscribeForm,
 )
-from .models import Article, Newsletter
+from .models import Article, Newsletter, Publisher
 
 
 def _can_edit_article(user, article):
@@ -120,9 +122,14 @@ def register_view(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         form = RegisterForm(request.POST)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Registered successfully. Please log in.")
-            return redirect("news:login")
+            user = form.save()
+            login(
+                request,
+                user,
+                backend="django.contrib.auth.backends.ModelBackend",
+            )
+            messages.success(request, "Registered successfully.")
+            return redirect("news:home")
     else:
         form = RegisterForm()
     return render(request, "news/register.html", {"form": form})
@@ -339,3 +346,66 @@ def subscribe_view(request: HttpRequest) -> HttpResponse:
             }
         )
     return render(request, "news/subscribe.html", {"form": form})
+
+
+@login_required
+def publisher_list(request: HttpRequest) -> HttpResponse:
+    """List publishers (editors only)."""
+    if not (request.user.is_editor or request.user.is_superuser):
+        messages.error(request, "Only editors can manage publishers.")
+        return redirect("news:home")
+    publishers = Publisher.objects.all()
+    return render(
+        request,
+        "news/publisher_list.html",
+        {"publishers": publishers},
+    )
+
+
+@login_required
+def publisher_create(request: HttpRequest) -> HttpResponse:
+    """Create a publisher (editors only)."""
+    if not (request.user.is_editor or request.user.is_superuser):
+        messages.error(request, "Only editors can create publishers.")
+        return redirect("news:home")
+    if request.method == "POST":
+        form = PublisherForm(request.POST)
+        if form.is_valid():
+            publisher = form.save()
+            messages.success(request, "Publisher created.")
+            return redirect("news:publisher_manage", pk=publisher.pk)
+    else:
+        form = PublisherForm()
+    return render(
+        request,
+        "news/publisher_form.html",
+        {"form": form},
+    )
+
+
+@login_required
+def publisher_manage(request: HttpRequest, pk: int) -> HttpResponse:
+    """Assign editors and journalists to a publisher (editors only)."""
+    if not (request.user.is_editor or request.user.is_superuser):
+        messages.error(request, "Only editors can manage publishers.")
+        return redirect("news:home")
+    publisher = get_object_or_404(Publisher, pk=pk)
+    if request.method == "POST":
+        form = PublisherAssignForm(request.POST)
+        if form.is_valid():
+            publisher.editors.set(form.cleaned_data["editors"])
+            publisher.journalists.set(form.cleaned_data["journalists"])
+            messages.success(request, "Publisher assignments updated.")
+            return redirect("news:publisher_list")
+    else:
+        form = PublisherAssignForm(
+            initial={
+                "editors": publisher.editors.all(),
+                "journalists": publisher.journalists.all(),
+            }
+        )
+    return render(
+        request,
+        "news/publisher_manage.html",
+        {"publisher": publisher, "form": form},
+    )

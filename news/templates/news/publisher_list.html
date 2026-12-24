@@ -1,0 +1,29 @@
+{% extends 'news/base.html' %}
+{% block title %}Publishers{% endblock %}
+{% block content %}
+<h1>Publishers</h1>
+<p>
+    <a class="btn" href="{% url 'news:publisher_create' %}">
+        + New Publisher
+    </a>
+</p>
+<div class="grid">
+    {% for publisher in publishers %}
+        <article class="card">
+            <h3>{{ publisher.name }}</h3>
+            <p>{{ publisher.description }}</p>
+            <p class="muted">
+                Editors: {{ publisher.editors.count }} |
+                Journalists: {{ publisher.journalists.count }}
+            </p>
+            <div class="actions">
+                <a class="btn" href="{% url 'news:publisher_manage' publisher.pk %}">
+                    Manage
+                </a>
+            </div>
+        </article>
+    {% empty %}
+        <p class="muted">No publishers yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}
